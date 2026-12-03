@@ -811,6 +811,9 @@ class App(ctk.CTk):
         self.tg_enabled = ctk.BooleanVar(value=tg_cfg.get("enabled", False))
         ctk.CTkCheckBox(tr3, text="Bật thông báo", variable=self.tg_enabled, font=_font(11),
                         checkbox_width=18, checkbox_height=18).pack(side="left", padx=(0, 14))
+        self.tg_errors_only = ctk.BooleanVar(value=tg_cfg.get("errors_only", False))
+        ctk.CTkCheckBox(tr3, text="Chỉ báo khi lỗi", variable=self.tg_errors_only, font=_font(11),
+                        checkbox_width=18, checkbox_height=18).pack(side="left", padx=(0, 14))
         self._btn(tr3, "Lưu", self._save_tg, "primary", width=64).pack(side="left", padx=(0, 6))
         self._btn(tr3, "Gửi thử", self._test_tg, "secondary", width=76).pack(side="left")
 
@@ -2421,6 +2424,7 @@ class App(ctk.CTk):
             "enabled": self.tg_enabled.get(),
             "feedback_chat_id": feedback_chat_id,
             "auto_support_errors": self.tg_support_errors.get(),
+            "errors_only": self.tg_errors_only.get(),
         }
         save_telegram_config(cfg)
         messagebox.showinfo("OK", f"Đã lưu cấu hình Telegram ({len(chat_ids)} chat)")

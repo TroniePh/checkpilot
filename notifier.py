@@ -71,6 +71,7 @@ def _normalize_config(config: dict) -> dict:
         "vons_recipients": vons_recipients,
         "feedback_chat_id": str(config.get("feedback_chat_id") or "").strip(),
         "auto_support_errors": config.get("auto_support_errors") is True,
+        "errors_only": config.get("errors_only") is True,
     }
 
 
@@ -226,6 +227,8 @@ def send_success_report(template: str, site: str, items: int, errors: int,
                         verified: bool = False, scheduled_time: str = "",
                         url: str = "", account: str = ""):
     """Send success notification with optional verified screenshot."""
+    if load_telegram_config()["errors_only"]:
+        return
     text = (
         "<b>CheckPilot - Inspection Done</b>\n\n"
         f"<b>Template:</b> {html.escape(template)}\n"
@@ -256,6 +259,8 @@ def send_inspection_status(status: str, template: str, site: str,
                            account: str = "", scheduled_time: str = "",
                            details: str = ""):
     """Send one compact status message for one account/template run."""
+    if status == "RUNNING" and load_telegram_config()["errors_only"]:
+        return
     text = (
         "<b>CheckPilot - Culture Status</b>\n\n"
         f"<b>Status:</b> {html.escape(status)}\n"
@@ -329,6 +334,8 @@ def _send_test_message(recipient: dict, bot_name: str) -> bool:
 
 def send_daily_summary(total: int, success: int, failed: int, skipped: int = 0):
     """Send end-of-run summary via Telegram."""
+    if not failed and load_telegram_config()["errors_only"]:
+        return
     text = (
         "<b>CheckPilot - Daily Summary</b>\n\n"
         f"<b>Total:</b> {total}\n"

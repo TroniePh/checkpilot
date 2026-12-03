@@ -6,7 +6,8 @@ import requests
 
 from feedback import build_report
 from notifier import (
-    _normalize_config, send_feedback, send_error_alert, send_inspection_status, send_success_report,
+    _normalize_config, send_daily_summary, send_feedback, send_error_alert, send_inspection_status,
+    send_success_report,
 )
 
 
@@ -62,6 +63,20 @@ class FeedbackTest(unittest.TestCase):
             post.return_value.status_code = 200
             send_inspection_status("RUNNING", "ACE", "VONS 02041 (Main)", account="von02041")
             self.assertEqual(post.call_args.kwargs["json"]["chat_id"], "-111")
+
+    def test_errors_only_skips_success_messages(self):
+        cfg = _normalize_config({"bot_token": "fake", "chat_id": "-123", "enabled": True,
+                                 "errors_only": True})
+        with patch("notifier.load_telegram_config", return_value=cfg), patch("notifier.requests.post") as post:
+            post.return_value.status_code = 200
+            send_inspection_status("RUNNING", "ACE", "VONS 02041 (Main)", account="von02041")
+            send_success_report("ACE", "VONS 02041 (Main)", 42, 0, verified=True, account="von02041")
+            send_daily_summary(total=2, success=2, failed=0)
+            self.assertFalse(post.called)
+            send_inspection_status("BLOCKED", "ACE", "VONS 02041 (Main)", account="von02041")
+            send_error_alert("boom", template="ACE", site="VONS 02041 (Main)")
+            send_daily_summary(total=2, success=1, failed=1)
+            self.assertEqual(post.call_count, 3)
 
     def test_report_does_not_copy_log_text_or_secrets(self):
         report = build_report(
