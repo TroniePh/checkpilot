@@ -232,9 +232,11 @@ def get_saved_session() -> Optional[dict]:
     if not session:
         return None
 
-    # Check session age (auto-expire after 7 days)
-    login_time = datetime.fromisoformat(session.get("login_time", "2000-01-01"))
-    if datetime.now() - login_time > timedelta(days=7):
+    # No age-based expiry: an unattended restart must not park the app at the
+    # login screen and silently stop scheduled runs. Logout or a disabled or
+    # deleted account still ends the session.
+    user = _load_db(USER_DB_PATH).get(session.get("username"))
+    if not user or not user.get("active", True):
         os.remove(SESSION_FILE)
         return None
 

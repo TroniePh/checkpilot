@@ -1,5 +1,17 @@
 # Changelog — CheckPilot™
 
+## v2.7.10 (2026-12-03)
+
+- Login no longer expires after 7 days. Before, restarting CheckPilot more than 7 days after the last login left it at the login screen and no scheduled run happened until someone logged in. The session now lasts until you log out, or until the account is disabled or deleted.
+
+---
+
+## v2.7.9 (2026-12-02)
+
+- Telegram: new "Chỉ báo khi lỗi" (errors only) setting. When on, CheckPilot skips the RUNNING, Inspection Done, success screenshot and error-free Daily Summary messages; blocked runs and errors still send their alert with a screenshot.
+
+---
+
 ## v2.7.8 (2026-11-24)
 
 - Telegram: new "VONS bot token" and "VONS Chat ID" settings. VONS 02041 and 02090 alerts (running, done, blocked, errors, screenshots) go only to that chat, not the Yummi chat. Leave empty to keep everything in one chat.
