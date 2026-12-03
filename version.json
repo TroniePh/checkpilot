@@ -1,6 +1,6 @@
 {
-  "version": "2.7.8",
-  "release_date": "2026-11-24",
-  "download_url": "https://github.com/TroniePh/checkpilot/releases/download/v2.7.8/CheckPilot_Setup_v2.7.8.exe",
-  "changelog": "VONS 02041/02090 Telegram alerts can go to their own chat (Settings > Telegram > VONS Chat ID) instead of the Yummi chat. If the browser is closed or crashes mid-inspection, CheckPilot reopens it and reruns that template instead of stopping."
+  "version": "2.7.10",
+  "release_date": "2026-12-03",
+  "download_url": "https://github.com/TroniePh/checkpilot/releases/download/v2.7.10/CheckPilot_Setup_v2.7.10.exe",
+  "changelog": "Login no longer expires after 7 days, so a restart never leaves CheckPilot stuck at the login screen and skipping scheduled runs. New Telegram \"Chỉ báo khi lỗi\" setting sends only failure alerts (with screenshot) and skips success messages."
 }
