@@ -1,6 +1,6 @@
 {
-  "version": "2.7.10",
-  "release_date": "2026-12-03",
-  "download_url": "https://github.com/TroniePh/checkpilot/releases/download/v2.7.10/CheckPilot_Setup_v2.7.10.exe",
-  "changelog": "Login no longer expires after 7 days, so a restart never leaves CheckPilot stuck at the login screen and skipping scheduled runs. New Telegram \"Chỉ báo khi lỗi\" setting sends only failure alerts (with screenshot) and skips success messages."
+  "version": "2.7.11",
+  "release_date": "2026-12-15",
+  "download_url": "https://github.com/TroniePh/checkpilot/releases/download/v2.7.11/CheckPilot_Setup_v2.7.11.exe",
+  "changelog": "ACE (VONS) is no longer submitted twice when two machines run it: if today's scheduled inspection is already done, CheckPilot skips it. Fixed CheckPilot hanging when Chrome did not close (which skipped the rest of the day's schedules). Telegram alert if a run stops responding."
 }
