@@ -1,5 +1,12 @@
 # Changelog — CheckPilot™
 
+## v2.7.12 (2026-12-15)
+
+- ACE Daily Food Safety Log is submitted by every machine again, as before 2.7.11. If today's scheduled inspection was already completed (for example by the other machine), CheckPilot submits a new one instead of skipping, so a backup machine still submits when the main one fails. Give each machine different run times so they do not run at the same time.
+- CheckPilot no longer refuses to start with "Another instance is already running" after the previous instance crashed.
+
+---
+
 ## v2.7.11 (2026-12-15)
 
 - ACE Daily Food Safety Log (VONS 02041/02090) is no longer submitted twice when two machines run it. If today's scheduled inspection was already completed (for example by the other machine), CheckPilot skips it, submits nothing and sends a Telegram "SKIPPED" message.

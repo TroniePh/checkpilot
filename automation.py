@@ -413,7 +413,6 @@ class AutomationEngine:
                     return False
             self._verified_audit = None
             self._resume_path = ""
-            self.already_done = False
             self.item_errors = []
             self.current_template = data.template_name
             self.current_site = data.site_location
@@ -550,11 +549,6 @@ class AutomationEngine:
             raise
         except StopRequested:
             self._log("Stopped by user")
-            return False
-        except AssignmentAlreadyDone as e:
-            self._log(f"SKIPPED: {e} Nothing submitted.")
-            self.already_done = True
-            self._abandon_current_inspection("already done")
             return False
         except InspectionPageLost as e:
             self.item_errors.append(str(e))
@@ -859,9 +853,6 @@ class AutomationEngine:
             self._start_assigned_inspection(template_name)
             self._wait_for_inspection_form(template_name)
             return
-        if use_assigned_schedule and self._on_inspection_page() and "isNew=true" in self.page.url:
-            # Nothing due: today's assignment was already completed (e.g. by the other machine).
-            raise AssignmentAlreadyDone(f"No scheduled '{template_name}' due - already completed today.")
 
         self._log(f"  Form URL: {self.page.url}")
         self._require_inspection_page()
@@ -4386,7 +4377,3 @@ class SafetyCultureTransientError(Exception):
 
 class BrowserClosedError(Exception):
     pass
-
-
-class AssignmentAlreadyDone(Exception):
-    """No scheduled inspection is due: another machine already completed today's one."""

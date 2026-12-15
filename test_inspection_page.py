@@ -493,8 +493,8 @@ def test_browser_closed_mid_fill_relaunches_and_retries():
         browser.close()
 
 
-def test_ace_with_nothing_due_skips_instead_of_submitting_new():
-    """Another machine already completed today's assignment: SafetyCulture opens a new draft."""
+def test_ace_with_nothing_due_still_submits_new():
+    """Both machines submit: if the other already completed today's assignment, submit a new one."""
     new_list = f'<main><h1>{TEMPLATE}</h1><a href="{NEW}">Start inspection</a></main>'
     new_form = f'<main><h1>{TEMPLATE}</h1><div data-anchor="q1-item">Select Your Store</div></main>'
     with sync_playwright() as pw:
@@ -519,13 +519,13 @@ def test_ace_with_nothing_due_skips_instead_of_submitting_new():
             patch.object(engine, "_save_html_dump"),
             patch.object(engine, "_go_to_inspections", side_effect=lambda: page.goto(BASE + LIST)),
             patch.object(engine, "_abandon_current_inspection") as abandon,
+            patch.object(engine, "_is_inspection_form_open", return_value=True),
             patch.object(engine, "_fill_header") as header,
             patch.object(engine, "_complete_inspection") as complete,
         ):
-            assert not engine.run_inspection(data)
-            assert engine.already_done
-            header.assert_not_called()
-            complete.assert_not_called()
+            assert engine.run_inspection(data), engine.item_errors
+            header.assert_called_once()
+            complete.assert_called_once()
             alert.assert_not_called()
-            abandon.assert_called_once()
+            abandon.assert_not_called()
         browser.close()
