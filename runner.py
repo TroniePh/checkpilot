@@ -357,6 +357,16 @@ def execute_auto_run(scheduled_time: str = "") -> bool:
             started = datetime.now()
             ok = engine.run_inspection(insp, auto_submit=True)
             errors = []
+            if not ok and getattr(engine, "already_done", False):
+                _log("Skipped: today's scheduled inspection was already completed (other machine)")
+                send_inspection_status(
+                    "SKIPPED - đã có máy khác làm hôm nay", insp.template_name, insp.site_location,
+                    account=account, scheduled_time=scheduled_time,
+                )
+                mark_completed(insp.template_name, insp.site_location, _inspection_account(insp))
+                skipped += 1
+                update_run_state(status="running", current_index=idx, done=idx, success=success, failed=failed)
+                continue
             if ok:
                 consecutive_failures = 0
                 verified = engine.verify_inspection_saved(insp.template_name, insp)

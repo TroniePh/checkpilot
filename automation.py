@@ -5,6 +5,9 @@ Features: Auto/Test mode, health check, error tracking, Telegram alerts, HTML du
 import os
 import random
 import re
+import subprocess
+import sys
+import threading
 import time
 import logging
 from datetime import datetime
@@ -39,6 +42,7 @@ PAGE_LOAD_WAIT = 2.0
 SECTION_SCROLL_STEP = 300
 ITEM_TIMEOUT = 30  # seconds max per item before skip
 RUN_RETRY_MAX = 3  # max retries for a failed inspection
+BROWSER_CLOSE_TIMEOUT = 30  # seconds before a hung browser close is force-killed
 POPUP_DISMISS_SELECTORS = [
     'button:has-text("Dismiss")', 'button:has-text("Close")',
     'button:has-text("Got it")', 'button:has-text("OK")',
@@ -112,12 +116,39 @@ class AutomationEngine:
             if self.page and self._is_logged_in():
                 save_session_state(self.page, self.account_name)
         except: pass
+        # On Windows an orphaned Chromium renderer can keep Playwright's pipe
+        # open, so close() never returns and every later schedule is skipped.
+        guard = threading.Timer(BROWSER_CLOSE_TIMEOUT, self._kill_browser_processes)
+        guard.daemon = True
+        guard.start()
         try:
             if self.context: self.context.close()
             if self.browser: self.browser.close()
             if self.playwright: self.playwright.stop()
         except: pass
+        finally:
+            guard.cancel()
         self._log("Browser closed")
+
+    def _kill_browser_processes(self):
+        """Force-kill this app's bundled Chromium and Playwright driver after a hung close."""
+        self._log(f"  Browser did not close in {BROWSER_CLOSE_TIMEOUT}s - force killing it")
+        if sys.platform != "win32":
+            return
+        browsers = os.path.abspath(BROWSERS_DIR).replace("'", "''")
+        script = (
+            "Get-CimInstance Win32_Process | Where-Object { "
+            f"$_.ExecutablePath -like '{browsers}\\*' -or "
+            f"($_.ParentProcessId -eq {os.getpid()} -and $_.Name -eq 'node.exe') "
+            "} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+        )
+        try:
+            subprocess.run(
+                ["powershell", "-NoProfile", "-Command", script],
+                timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except Exception as e:
+            logger.warning("Force kill browser failed: %s", e)
 
     def _browser_alive(self) -> bool:
         try:
@@ -382,6 +413,7 @@ class AutomationEngine:
                     return False
             self._verified_audit = None
             self._resume_path = ""
+            self.already_done = False
             self.item_errors = []
             self.current_template = data.template_name
             self.current_site = data.site_location
@@ -518,6 +550,11 @@ class AutomationEngine:
             raise
         except StopRequested:
             self._log("Stopped by user")
+            return False
+        except AssignmentAlreadyDone as e:
+            self._log(f"SKIPPED: {e} Nothing submitted.")
+            self.already_done = True
+            self._abandon_current_inspection("already done")
             return False
         except InspectionPageLost as e:
             self.item_errors.append(str(e))
@@ -822,6 +859,9 @@ class AutomationEngine:
             self._start_assigned_inspection(template_name)
             self._wait_for_inspection_form(template_name)
             return
+        if use_assigned_schedule and self._on_inspection_page() and "isNew=true" in self.page.url:
+            # Nothing due: today's assignment was already completed (e.g. by the other machine).
+            raise AssignmentAlreadyDone(f"No scheduled '{template_name}' due - already completed today.")
 
         self._log(f"  Form URL: {self.page.url}")
         self._require_inspection_page()
@@ -4346,3 +4386,7 @@ class SafetyCultureTransientError(Exception):
 
 class BrowserClosedError(Exception):
     pass
+
+
+class AssignmentAlreadyDone(Exception):
+    """No scheduled inspection is due: another machine already completed today's one."""

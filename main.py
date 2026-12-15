@@ -59,7 +59,17 @@ def main():
     try:
         # Start watchdog
         from watchdog import Watchdog
-        wd = Watchdog()
+
+        def _alert_stuck(idle, state):
+            from notifier import send_error_alert
+            send_error_alert(
+                f"CheckPilot không phản hồi {int(idle // 60)} phút, lượt chạy có thể bị treo. "
+                "Các lịch sau sẽ không chạy cho tới khi khởi động lại app.",
+                template=state.get("current_template", ""), site=state.get("current_site", ""),
+                account=state.get("current_account", ""), scheduled_time=state.get("scheduled_time", ""),
+            )
+
+        wd = Watchdog(restart_callback=_alert_stuck)
         wd.start()
 
         from gui import main as gui_main

@@ -60,22 +60,27 @@ class Watchdog:
         self._running = False
 
     def _loop(self):
+        alerted = False
         while self._running:
             time.sleep(30)  # Check every 30s
             state = load_run_state()
             if state.get("status") != "running":
                 beat()
+                alerted = False
                 continue
             idle = get_last_beat()
-            if idle > MAX_IDLE_SECONDS:
+            if idle <= MAX_IDLE_SECONDS:
+                alerted = False
+            elif not alerted:
+                # Alert once per stall and keep watching. Don't restart:
+                # opening a new instance causes duplicates.
+                alerted = True
                 logger.warning(f"Watchdog: App idle for {idle:.0f}s")
                 if self.restart_callback:
                     try:
-                        self.restart_callback()
+                        self.restart_callback(idle, state)
                     except Exception:
                         logger.exception("Watchdog restart callback failed")
-                # Don't restart — just log. Opening a new instance causes duplicates.
-                break
 
     def _restart_app(self):
         """Restart the application process."""

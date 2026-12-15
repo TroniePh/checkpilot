@@ -491,3 +491,41 @@ def test_browser_closed_mid_fill_relaunches_and_retries():
             alert.assert_called_once()
             assert "Browser closed" in engine.item_errors[-1]
         browser.close()
+
+
+def test_ace_with_nothing_due_skips_instead_of_submitting_new():
+    """Another machine already completed today's assignment: SafetyCulture opens a new draft."""
+    new_list = f'<main><h1>{TEMPLATE}</h1><a href="{NEW}">Start inspection</a></main>'
+    new_form = f'<main><h1>{TEMPLATE}</h1><div data-anchor="q1-item">Select Your Store</div></main>'
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+
+        def serve(route):
+            path = route.request.url.removeprefix(BASE)
+            if path == NEW:
+                route.fulfill(status=302, headers={"Location": BASE + AUDIT + "?page=1&isNew=true"})
+            else:
+                route.fulfill(content_type="text/html", body=new_form if path.startswith(AUDIT) else new_list)
+
+        page.route("**/*", serve)
+        engine = AutomationEngine(account_name="von02041")
+        engine.page = page
+        data = InspectionData("VONS 02041 (Main)", "", TEMPLATE)
+        with (
+            patch("automation.time.sleep"),
+            patch("automation.send_error_alert") as alert,
+            patch.object(engine, "_screenshot_error"),
+            patch.object(engine, "_save_html_dump"),
+            patch.object(engine, "_go_to_inspections", side_effect=lambda: page.goto(BASE + LIST)),
+            patch.object(engine, "_abandon_current_inspection") as abandon,
+            patch.object(engine, "_fill_header") as header,
+            patch.object(engine, "_complete_inspection") as complete,
+        ):
+            assert not engine.run_inspection(data)
+            assert engine.already_done
+            header.assert_not_called()
+            complete.assert_not_called()
+            alert.assert_not_called()
+            abandon.assert_called_once()
+        browser.close()

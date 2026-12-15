@@ -1,5 +1,13 @@
 # Changelog — CheckPilot™
 
+## v2.7.11 (2026-12-15)
+
+- ACE Daily Food Safety Log (VONS 02041/02090) is no longer submitted twice when two machines run it. If today's scheduled inspection was already completed (for example by the other machine), CheckPilot skips it, submits nothing and sends a Telegram "SKIPPED" message.
+- Fixed CheckPilot hanging after a run when Chrome did not close, which made it skip every later schedule that day. If the browser does not close within 30 seconds, CheckPilot now force-closes it.
+- If a run stops responding for too long, CheckPilot sends one Telegram alert per stall.
+
+---
+
 ## v2.7.10 (2026-12-03)
 
 - Login no longer expires after 7 days. Before, restarting CheckPilot more than 7 days after the last login left it at the login screen and no scheduled run happened until someone logged in. The session now lasts until you log out, or until the account is disabled or deleted.
