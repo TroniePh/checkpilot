@@ -1,6 +1,6 @@
 {
-  "version": "2.7.12",
-  "release_date": "2026-12-15",
-  "download_url": "https://github.com/TroniePh/checkpilot/releases/download/v2.7.12/CheckPilot_Setup_v2.7.12.exe",
-  "changelog": "ACE (VONS) is submitted by every machine again, so a backup machine still submits when the main one fails. CheckPilot no longer refuses to start after a crash. Includes 2.7.11: no more hang when Chrome does not close."
+  "version": "2.7.13",
+  "release_date": "2026-12-16",
+  "download_url": "https://github.com/TroniePh/checkpilot/releases/download/v2.7.13/CheckPilot_Setup_v2.7.13.exe",
+  "changelog": "Fixed photos going to the wrong question when two questions have the same title (Yummi Sushi Opening Checklist pH 7 / pH 4 expiration photos), which left \"1 item remaining\" and blocked submit."
 }
