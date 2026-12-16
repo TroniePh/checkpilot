@@ -1,5 +1,11 @@
 # Changelog — CheckPilot™
 
+## v2.7.13 (2026-12-16)
+
+- Fixed photos going to the wrong question when two questions on a page have the same title (for example the two "Attach a photo of the expiration date here" in Yummi Sushi Opening Checklist). The second photo went to the first question, so SafetyCulture showed "1 item remaining" and the checklist was not submitted. Each photo now goes to its own question.
+
+---
+
 ## v2.7.12 (2026-12-15)
 
 - ACE Daily Food Safety Log is submitted by every machine again, as before 2.7.11. If today's scheduled inspection was already completed (for example by the other machine), CheckPilot submits a new one instead of skipping, so a backup machine still submits when the main one fails. Give each machine different run times so they do not run at the same time.

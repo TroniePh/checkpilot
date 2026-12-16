@@ -1262,6 +1262,9 @@ class AutomationEngine:
         self._items_ok = 0
         self._images_uploaded = 0
         self._images_failed = 0
+        # Per-page count of CSV rows per question text, so the nth row with a
+        # repeated label uploads to the nth matching card on the page.
+        page_question_seen = {}
 
         for idx, item in enumerate(items):
             self._check_state()
@@ -1276,6 +1279,7 @@ class AutomationEngine:
                 self._log(f"  [{idx+1}/{total}] >>> Next Page")
                 before = dict(parse_qsl(urlsplit(self.page.url).query)).get("page", "") if self._resume_path else ""
                 moved = self._go_next_page()
+                page_question_seen = {}
                 if self._resume_path and moved:
                     self._require_inspection_page()
                     after = dict(parse_qsl(urlsplit(self.page.url).query)).get("page", "")
@@ -1296,6 +1300,9 @@ class AutomationEngine:
                 self._scroll_to_section(current_section)
                 time.sleep(SCROLL_DELAY)
             self.current_section = current_section or item.section
+            question_key = self._compact_text(item.question)
+            question_occurrence = page_question_seen.get(question_key, 0)
+            page_question_seen[question_key] = question_occurrence + 1
 
             if self._assigned_ace and item.question.casefold().startswith("what type of operation will occur today"):
                 result = self._ace_operation_picker(item)
@@ -1359,7 +1366,14 @@ class AutomationEngine:
                         if upload_question != item.question:
                             self._log(f"    Image target: {upload_question[:60]}")
                         self.current_question = upload_question
-                        ok = self._upload_image_for_question(img, upload_question)
+                        hidden = 0
+                        if upload_question == item.question:
+                            hidden = self._hide_other_duplicate_cards(upload_question, question_occurrence)
+                        try:
+                            ok = self._upload_image_for_question(img, upload_question)
+                        finally:
+                            if hidden:
+                                self._restore_hidden_duplicate_cards()
                         if ok:
                             self._images_uploaded += 1
                         elif item.image_required:
@@ -3297,6 +3311,70 @@ class AutomationEngine:
         except Exception as e:
             self._log(f"    Photo area upload failed: {str(e)[:50]}")
         return False
+
+    def _hide_other_duplicate_cards(self, question: str, occurrence: int) -> int:
+        """
+        When several cards on the page share this exact label (e.g. two
+        "Attach a photo of the expiration date here"), the text-based media
+        helpers always land on the first one. Temporarily hide every other
+        same-label card so they resolve to the occurrence-th card instead.
+        Returns how many cards were hidden; undo with _restore_hidden_duplicate_cards.
+        """
+        try:
+            hidden = int(self.page.evaluate(
+                """
+                ([question, occurrence]) => {
+                    const normalize = (s) => (s || "").replace(/\\s+/g, " ").trim().toLowerCase();
+                    const wanted = normalize(question).replace(/^\\*\\s*/, "");
+                    const shown = (el) => {
+                        const r = el.getBoundingClientRect();
+                        return r.width > 0 && r.height > 0;
+                    };
+                    const labels = Array.from(document.querySelectorAll("body *")).filter((el) =>
+                        shown(el) &&
+                        normalize(el.innerText).replace(/^\\*\\s*/, "") === wanted &&
+                        !Array.from(el.children).some((c) => normalize(c.innerText).replace(/^\\*\\s*/, "") === wanted)
+                    );
+                    if (labels.length < 2 || occurrence >= labels.length) return 0;
+                    let count = 0;
+                    labels.forEach((label, i) => {
+                        if (i === occurrence) return;
+                        // Largest ancestor that holds this label and no other same-label card.
+                        let card = label;
+                        while (card.parentElement && card.parentElement !== document.body &&
+                               labels.every((other) => other === label || !card.parentElement.contains(other))) {
+                            card = card.parentElement;
+                        }
+                        card.dataset.cpDupHidden = card.style.getPropertyValue("display") || "-";
+                        card.style.setProperty("display", "none", "important");
+                        count += 1;
+                    });
+                    return count;
+                }
+                """,
+                [question, occurrence],
+            ))
+        except Exception as e:
+            self._log(f"    DEBUG: duplicate isolate failed: {str(e)[:50]}")
+            return 0
+        if hidden:
+            self._log(f"    Duplicate label: using occurrence {occurrence + 1}")
+        return hidden
+
+    def _restore_hidden_duplicate_cards(self):
+        try:
+            self.page.evaluate(
+                """
+                () => document.querySelectorAll("[data-cp-dup-hidden]").forEach((el) => {
+                    const prev = el.dataset.cpDupHidden;
+                    if (prev === "-") el.style.removeProperty("display");
+                    else el.style.setProperty("display", prev);
+                    delete el.dataset.cpDupHidden;
+                })
+                """
+            )
+        except Exception as e:
+            self._log(f"    DEBUG: duplicate restore failed: {str(e)[:50]}")
 
     def _wait_question_media_added(self, question: str, media_before: int, timeout: int = 30) -> bool:
         deadline = time.time() + timeout
